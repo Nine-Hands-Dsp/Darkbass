@@ -695,7 +695,7 @@ PopupMenu DarkbassAudioProcessorEditor::buildContextMenu (int learnIdx)
     addHeader (menu, lnf.f, icoPedal, accent, "Darkbass", "Bass preamp  v" + String (JucePlugin_VersionString));
     PopupMenu factory;
     for (int i = 0; i < DarkbassAudioProcessor::getNumFactoryPresets(); ++i)
-        factory.addItem (100 + i, String (i + 1) + ". " + DarkbassAudioProcessor::getFactoryPreset (i).name, true, proc.currentPreset.load() == i);
+        NineHandsMenu::addItem (factory, 100 + i, String (i + 1) + ". " + DarkbassAudioProcessor::getFactoryPreset (i).name, NineHandsMenu::icoDot, true, proc.currentPreset.load() == i);
     menu.addSubMenu ("Factory presets", factory);
     PopupMenu load, save;
     for (int slot = 1; slot <= 9; ++slot)
@@ -708,25 +708,21 @@ PopupMenu DarkbassAudioProcessorEditor::buildContextMenu (int learnIdx)
     menu.addSubMenu ("Save user preset", save);
     menu.addSeparator();
     PopupMenu cab;
+    cab.addSectionHeader ("Cab sim");
     cab.addItem (60, "Cab sim on", true, proc.raw ("cab") > 0.5f);
-    cab.addSeparator();
     cab.addItem (61, "Built-in IR (bass 4x10)", true, proc.cabIRPath.isEmpty());
-    cab.addItem (62, "Load IR file...");
-    if (proc.cabIRPath.isNotEmpty()) cab.addItem (63, "Current: " + proc.cabIRName(), false, true);
-    menu.addSubMenu ("Cab sim", cab);
+    cab.addItem (62, "Load IR file");
+    if (proc.cabIRPath.isNotEmpty()) { cab.addSeparator(); cab.addItem (63, "Current: " + proc.cabIRName(), false, true); }
+    menu.addSubMenu ("Settings", cab);
     menu.addSeparator();
 
     PopupMenu midi;
     midi.addSectionHeader ("MIDI Learn");
-    for (int i = 0; i < DarkbassAudioProcessor::numLearn; ++i)
-        midi.addItem (1000 + i, "Learn: " + String (DarkbassAudioProcessor::learnDef (i).name) + "  (" + ccText (i) + ")", true, lt == i);
+    for (int i : { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 13 })
+        NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (DarkbassAudioProcessor::learnDef (i).name) + " (" + ccText (i) + ")", (i >= 13) ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
     midi.addSeparator();
     midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
     midi.addItem (1201, "Clear all MIDI assignments");
-    midi.addSeparator();
-    NineHandsWindow::addMidiFootswitchMode (midi, proc.raw ("midiFsMode") < 0.5f);
-    midi.addSeparator();
-    NineHandsWindow::addProgramChangeInfo (midi);
     menu.addSubMenu ("MIDI", midi);
     menu.addSeparator();
 

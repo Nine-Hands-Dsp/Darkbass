@@ -74,8 +74,8 @@ const DarkbassAudioProcessor::LearnDef& DarkbassAudioProcessor::learnDef (int i)
         { "hiFreq",  "Hi Freq",           learnSelector },
         { "attack",  "Attack",            learnSelector },
         { "cab",     "Cab Sim",           learnToggle },
-        { "active",  "Bypass footswitch", learnFootswitch },
-        { "driveOn", "Drive footswitch",  learnFootswitch },
+        { "active",  "Bypass", learnFootswitch },
+        { "driveOn", "Drive",  learnFootswitch },
     };
     return defs[jlimit (0, numLearn - 1, i)];
 }
@@ -204,7 +204,7 @@ float DarkbassAudioProcessor::mapCC (int k, float raw01)
 
 void DarkbassAudioProcessor::handleMidi (MidiBuffer& midi)
 {
-    const bool latching = rawAt (16) < 0.5f;
+    const bool latching = true;                     // footswitchs MIDI : 127 = on / 0 = off (menu final)
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
@@ -282,12 +282,6 @@ void DarkbassAudioProcessor::handleMidi (MidiBuffer& midi)
             }
             else known = false;
             if (known) { lastMidiCC = cc; lastMidiValue = v; ++midiCounter; }
-        }
-        else if (m.isProgramChange())
-        {
-            const int pc = m.getProgramChangeNumber();
-            if (pc < getNumFactoryPresets()) { pendingPreset = pc; triggerAsyncUpdate(); }
-            lastMidiCC = -2; ++midiCounter;
         }
     }
     midi.clear();
