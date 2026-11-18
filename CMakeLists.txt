@@ -39,7 +39,7 @@ juce_add_plugin(Darkbass
   FORMATS VST3
   VST3_CATEGORIES Fx Distortion
   PRODUCT_NAME "Darkbass"
-  VERSION 1.2.0
+  VERSION ${PROJECT_VERSION}
   DESCRIPTION "Bass preamp / overdrive (B7K Ultra style) - double pedal format"
   IS_SYNTH FALSE
   NEEDS_MIDI_INPUT TRUE
