@@ -4,11 +4,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
-#include "DarkbassDSP.h"
+#include "UltraConv.h"
 
 //==============================================================================
 // DARKBASS (NINE HANDS | DSP) - preampli basse + saturation au format pedale double,
-//. Voir README.md et DarkbassDSP.h.
+//. Moteur 1.4 : UltraEngine.h
+// Ultra : B7U / VDU, gain d'entree, gate, section baffles).
 //==============================================================================
 
 struct DarkbassPreset
@@ -63,10 +64,15 @@ public:
     void setParamValue (const juce::String& id, float plain);
 
     // anti-gel : pointeurs des parametres mis en cache (aucune recherche par chaine dans processBlock)
-    static constexpr int numRaw = 17;
+    static constexpr int numRaw = 17 + 27;
     static constexpr const char* rawIds[numRaw] = { "master", "blend", "level", "drive", "bass", "lomids", "himids", "treble",
                                                      "grunt", "loFreq", "hiFreq", "attack", "cab", "active", "driveOn",
-                                                     "holdMomentary", "midiFsMode" };
+                                                     "holdMomentary", "midiFsMode",
+                                                     // moteur Ultra (indices 17..43)
+                                                     "model", "inGain", "outGain", "eqMode", "lmSwU", "hmSwU", "bassU", "lmU", "hmU", "trebU",
+                                                     "cab1On", "cab1Level", "tw1", "cab1Pos", "cab1Dist", "cab1Mic", "cab1Phase",
+                                                     "cab2On", "cab2Level", "tw2", "cab2Pos", "cab2Dist", "cab2Mic", "cab2Phase",
+                                                     "cab1Pan", "cab2Pan", "gate" };
     std::atomic<float>* rawPtr[numRaw] {};
     float raw (const char* id) const
     {
@@ -85,7 +91,7 @@ public:
     // simulation de baffle : IR integree ou fichier de l'utilisateur (thread de messages)
     bool loadCabIR (const juce::File& f);
     void useBuiltInCabIR();
-    juce::String cabIRName() const { return cabIRPath.isEmpty() ? juce::String ("built-in 4x10") : juce::File (cabIRPath).getFileNameWithoutExtension(); }
+    juce::String cabIRName() const { return cabIRPath.isEmpty() ? juce::String ("none") : juce::File (cabIRPath).getFileNameWithoutExtension(); }
     juce::String cabIRPath;
 
     // 8 potards (ordre du Layout) ; 4 inverseurs 3 positions
@@ -116,7 +122,13 @@ private:
     void handleAsyncUpdate() override;
     float mapCC (int knob, float raw01);
 
-    darkbass::Engine engine;
+    nh_ultra::Engine engine;
+    nh_ultra::Conv conv;
+    double lastPos[nh_ultra::NP] {};
+    bool firstBlock = true;
+    std::vector<float> userIR;                   // reponse utilisateur a 48 kHz ou a la cadence du fichier
+    double userIRRate = 48000.0;
+    void rebuildUserIR();
     double sr = 48000.0;
 
     struct ExprRamp

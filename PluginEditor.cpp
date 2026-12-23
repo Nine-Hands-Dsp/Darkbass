@@ -367,7 +367,7 @@ String DarkbassAudioProcessorEditor::buildStatusLine() const
         const char* names[4] = { "grunt", "lo mids", "hi mids", "attack" };
         return String (names[i - 8]) + "  " + DarkbassAudioProcessor::toggleChoices (i - 8)[jlimit (0, 2, roundToInt (v))].toLowerCase();
     }
-    if (i == 12) return v > 0.5f ? "cab sim on" : "cab sim off";
+    if (i == 12) return v > 0.5f ? "cab section on" : "cab section off";
     if (i == 13) return v > 0.5f ? "darkbass on" : "bypass";
     return v > 0.5f ? "drive on" : "drive off";
 }
@@ -645,6 +645,7 @@ void DarkbassAudioProcessorEditor::chooseCabIR()
             if (f.existsAsFile() && safe->proc.loadCabIR (f))
             {
                 safe->proc.setParamValue ("cab", 1.0f);
+                safe->proc.setParamValue ("cab1Mic", 8.0f);      // la reponse chargee devient le micro « Custom IR » du baffle 1
                 safe->learnLine = "IR  " + f.getFileNameWithoutExtension();
                 safe->learnLineUntil = Time::getMillisecondCounterHiRes() + 2000.0;
                 safe->statusUntil = safe->learnLineUntil;
@@ -707,13 +708,46 @@ PopupMenu DarkbassAudioProcessorEditor::buildContextMenu (int learnIdx)
     menu.addSubMenu ("Load user preset", load);
     menu.addSubMenu ("Save user preset", save);
     menu.addSeparator();
+    // moteur Ultra : modele, gains, gate, section baffles (tous automatisables dans le DAW)
+    PopupMenu eng;
+    eng.addSectionHeader ("Model");
+    eng.addItem (70, "B7U", true, proc.raw ("model") < 0.5f);
+    eng.addItem (71, "VDU", true, proc.raw ("model") > 0.5f);
+    eng.addItem (72, "EQ unlinked (VDU)", true, proc.raw ("eqMode") > 0.5f);
+    auto dbMenu = [this] (const char* id, int base)
+    {
+        PopupMenu m; const float cur = nh_ultra::dbLaw (proc.raw (id)); int k = 0;
+        for (int d : { -24, -12, -6, -3, 0, 3, 6, 12 }) m.addItem (base + k++, (d > 0 ? "+" : "") + String (d) + " dB", true, std::abs (cur - (float) d) < 0.05f);
+        return m;
+    };
+    eng.addSubMenu ("Input gain  (" + String (nh_ultra::dbLaw (proc.raw ("inGain")), 1) + " dB)", dbMenu ("inGain", 400));
+    eng.addSubMenu ("Output gain  (" + String (nh_ultra::dbLaw (proc.raw ("outGain")), 1) + " dB)", dbMenu ("outGain", 420));
+    {
+        PopupMenu g; const float cur = nh_ultra::gateDb (proc.raw ("gate")); int k = 0;
+        for (int d : { -90, -80, -70, -60, -50, -40 }) g.addItem (440 + k++, String (d) + " dB", true, std::abs (cur - (float) d) < 0.3f);
+        eng.addSubMenu ("Gate  (" + String (cur, 1) + " dB)", g);
+    }
+    menu.addSubMenu ("Engine", eng);
     PopupMenu cab;
-    cab.addSectionHeader ("Cab sim");
-    cab.addItem (60, "Cab sim on", true, proc.raw ("cab") > 0.5f);
-    cab.addItem (61, "Built-in IR (bass 4x10)", true, proc.cabIRPath.isEmpty());
-    cab.addItem (62, "Load IR file");
-    if (proc.cabIRPath.isNotEmpty()) { cab.addSeparator(); cab.addItem (63, "Current: " + proc.cabIRName(), false, true); }
-    menu.addSubMenu ("Settings", cab);
+    cab.addSectionHeader ("Cab section");
+    cab.addItem (60, "Cab section on", true, proc.raw ("cab") > 0.5f);
+    const StringArray mics { "Dynamic 57", "Dynamic 52A", "Dynamic 906", "Dynamic 421", "Condenser 184", "Ribbon 160", "Ribbon 121", "Sub Kick", "Custom IR" };
+    for (int c = 0; c < 2; ++c)
+    {
+        const String pre = "cab" + String (c + 1);
+        PopupMenu cm;
+        cm.addItem (74 + c, "Active", true, proc.raw ((pre + "On").toRawUTF8()) > 0.5f);
+        cm.addItem (76 + c, "Phase inverted", true, proc.raw ((pre + "Phase").toRawUTF8()) > 0.5f);
+        cm.addSeparator();
+        const int mi = roundToInt (proc.raw ((pre + "Mic").toRawUTF8()));
+        for (int k = 0; k < mics.size(); ++k) cm.addItem (500 + 20 * c + k, mics[k], k < 8 || proc.cabIRPath.isNotEmpty(), mi == k);
+        cab.addSubMenu ("Cab " + String (c + 1), cm);
+    }
+    cab.addSeparator();
+    cab.addItem (62, "Load IR file (Custom IR)");
+    cab.addItem (61, "Clear custom IR", proc.cabIRPath.isNotEmpty());
+    if (proc.cabIRPath.isNotEmpty()) cab.addItem (63, "Current: " + proc.cabIRName(), false, true);
+    menu.addSubMenu ("Cab section", cab);
     menu.addSeparator();
 
     PopupMenu midi;
@@ -757,7 +791,23 @@ void DarkbassAudioProcessorEditor::showContextMenu (int learnIdx)
             else if (r == NineHandsWindow::idLatch)     pr.setParamValue ("midiFsMode", 0.0f);
             else if (r == NineHandsWindow::idMomentary) pr.setParamValue ("midiFsMode", 1.0f);
             else if (r == 60) pr.setParamValue ("cab", pr.raw ("cab") > 0.5f ? 0.0f : 1.0f);
-            else if (r == 61) pr.useBuiltInCabIR();
+            else if (r == 61) { pr.useBuiltInCabIR(); for (const char* id : { "cab1Mic", "cab2Mic" }) if (roundToInt (pr.raw (id)) == 8) pr.setParamValue (id, 1.0f); }
+            else if (r == 70 || r == 71) pr.setParamValue ("model", r == 71 ? 1.0f : 0.0f);
+            else if (r == 72) pr.setParamValue ("eqMode", pr.raw ("eqMode") > 0.5f ? 0.0f : 1.0f);
+            else if (r == 74 || r == 75) { const char* id = r == 74 ? "cab1On" : "cab2On"; pr.setParamValue (id, pr.raw (id) > 0.5f ? 0.0f : 1.0f); }
+            else if (r == 76 || r == 77) { const char* id = r == 76 ? "cab1Phase" : "cab2Phase"; pr.setParamValue (id, pr.raw (id) > 0.5f ? 0.0f : 1.0f); }
+            else if (r >= 400 && r < 440)
+            {
+                const int d[8] = { -24, -12, -6, -3, 0, 3, 6, 12 };
+                pr.setParamValue (r < 420 ? "inGain" : "outGain", ((float) d[(r - 400) % 20] + 48.0f) / 60.0f);
+            }
+            else if (r >= 440 && r < 446)
+            {
+                const float want = (float) (-90 + 10 * (r - 440)); float best = 0.0f, bd = 1e9f;
+                for (int k = 0; k <= 1000; ++k) { const float v = (float) k / 1000.0f, e = std::abs ((float) nh_ultra::gateDb (v) - want); if (e < bd) { bd = e; best = v; } }
+                pr.setParamValue ("gate", best);
+            }
+            else if (r >= 500 && r < 540) pr.setParamValue (r < 520 ? "cab1Mic" : "cab2Mic", (float) ((r - 500) % 20));
             else if (r == 62) { ed.chooseCabIR(); return; }
             else if (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
             else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
