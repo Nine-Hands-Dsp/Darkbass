@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 2 else None
 OUT = sys.argv[-1]
-VERSION = "1.1.5"
+VERSION = "1.4.0"
 import tempfile
 TMP = tempfile.mkdtemp()
 FONTS = os.path.join(ROOT, "assets", "fonts")
@@ -156,7 +156,7 @@ FACTORY = [  # nom, master, blend, level, drive, bass, lomids, himids, treble, g
     ("Mid Punch Rock", 6.25,  4.5, 5.0, 5.0, 5.5, 6.5, 6.0, 5.0, 2, 1, 0, 0, 1),
     ("All Noon",       5.0,  5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1, 1, 1, 1, 1)]
 # positions haut / milieu / bas comme sur la pedale
-GRU, ATT = ["boost", "cut", "flat"], ["flat", "boost", "cut"]
+GRU, ATT = ["boost", "cut", "neutral"], ["neutral", "boost", "cut"]
 LOF, HIF = ["500 Hz", "1 kHz", "250 Hz"], ["1.5 kHz", "3 kHz", "750 Hz"]
 DESC = {
  "fr": ["Le preset de départ : saturation mélangée à un clair solide, aigus à 3 kHz et attack boost. Growl moderne qui reste défini.",
@@ -181,9 +181,12 @@ T = {
         "Deux footswitchs, comme sur l'original : BYPASS allume ou coupe toute la pédale, DRIVE active la saturation "
         "indépendamment, pour garder en permanence le préampli clair et son EQ. GRUNT et ATTACK règlent la quantité de graves "
         "et d'aigus qui entrent dans l'écrêtage, du son serré et moderne au son épais et sombre.",
-        "Le visuel est un design original noir uni (sans lien avec Darkglass). La simulation de baffle de la v2 est disponible "
-        "dans le menu clic droit (IR intégrée ou fichier personnel) ; elle est coupée par défaut car Darkbass est prévu pour "
-        "être placé avant un simulateur d'ampli ou de baffle."],
+        "Depuis la version 1.4, le son est recalé mesure par mesure sur la Darkglass Ultra de Neural DSP (comparaison Klone : "
+        "chaque potard, chaque inverseur, le gain d'entrée, le gate et la section baffles reproduisent les valeurs mesurées). "
+        "On y trouve aussi les réglages de la version logicielle : modèle B7U ou VDU, gain d'entrée et de sortie, gate, et une "
+        "section baffles à deux enceintes (boomer + tweeter, huit micros, position, distance, phase, panoramique).",
+        "Le visuel est un design original noir uni (sans lien avec Darkglass). La section baffles est coupée par défaut, car "
+        "Darkbass est prévu pour être placé avant un simulateur d'ampli ou de baffle."],
  inst_t="2. Installation",
  inst=[("Windows", "Copier <b>Darkbass.vst3</b> dans <b>C:\\Program Files\\Common Files\\VST3\\</b>."),
        ("macOS", "Dézipper puis copier <b>Darkbass.vst3</b> dans <b>~/Library/Audio/Plug-Ins/VST3/</b>. Si macOS le bloque au "
@@ -194,45 +197,37 @@ T = {
  ov_hdr=["N°", "Commande", "Rôle"],
  ov=[("MASTER", "Volume général"), ("BLEND", "Mélange clair / saturé"), ("LEVEL", "Volume de la voie saturée"), ("DRIVE", "Quantité de saturation"),
      ("BASS", "Plateau grave, 100 Hz"), ("LO MIDS", "Cloche bas-médiums"), ("HI MIDS", "Cloche haut-médiums"), ("TREBLE", "Plateau aigu, 5 kHz"),
-     ("GRUNT", "Graves dans l'écrêtage : boost / cut / flat (haut / milieu / bas)"), ("LO FREQ", "Fréquence de LO MIDS : 500 Hz / 1 kHz / 250 Hz"),
-     ("HI FREQ", "Fréquence de HI MIDS : 1,5 kHz / 3 kHz / 750 Hz"), ("ATTACK", "Signal et aigus dans l'écrêtage : flat / boost / cut"),
+     ("GRUNT", "Graves dans l'écrêtage : boost / cut / neutral (haut / milieu / bas)"), ("LO FREQ", "Fréquence de LO MIDS : 500 Hz / 1 kHz / 250 Hz"),
+     ("HI FREQ", "Fréquence de HI MIDS : 1,5 kHz / 3 kHz / 750 Hz"), ("ATTACK", "Signal et aigus dans l'écrêtage : neutral / boost / cut"),
      ("LED BYPASS", "Pédale active"), ("LED DRIVE", "Saturation active"), ("Footswitch BYPASS", "Toute la pédale on / off"),
      ("Footswitch DRIVE", "Voie saturée on / off"), ("Barre de presets / ligne d'état", "Preset en cours (flèches : précédent / suivant ; centre : menu) ; pendant un réglage, valeur en direct"), ("IN", "Entrée (côté droit)"), ("OUT", "Sortie (côté gauche)")],
  ctl_t="4. Les commandes",
- ctl=[("MASTER", "Volume de sortie de toute la pédale. Midi = gain unitaire (0 dB), tout à gauche = silence, tout à droite = +12 dB. "
-                 "Permet d'égaliser avec le niveau en bypass."),
-      ("BLEND", "Fondu linéaire entre la voie claire (toujours à gain unitaire) et la voie saturée, comme le potentiomètre de la "
-                "pédale : 0 = clair seul, 10 = saturé seul ; vers midi chaque voie est baissée d'environ 6 dB, le mélange peut donc "
-                "sortir un peu moins fort que les deux extrêmes. Garder un peu de clair conserve l'attaque et les graves sous une "
-                "forte saturation. Sans effet quand le footswitch DRIVE est coupé."),
-      ("LEVEL", "Volume de la voie saturée seule (loi logarithmique, comme sur la pédale). À midi, la saturation sort à peu près "
-                "au même volume que la voie claire avec DRIVE à midi. Elle monte nettement quand on tourne DRIVE, comme sur "
-                "l'original."),
-      ("DRIVE", "Gain de l'étage à ampli op placé avant l'écrêteur, de ×4 à ×78 (loi de potentiomètre logarithmique inverse). Le "
-                "signal passe d'abord dans un étage JFET J201 (saturation douce, asymétrique), puis dans l'ampli op (qui écrête "
-                "lui-même sur ses rails aux réglages élevés), puis dans un seul inverseur CMOS CD4049UBE en contre-réaction : la "
-                "saturation « microtubes ». Le tout est sur-échantillonné x4. D'un léger grain à 0 jusqu'à une distorsion dense "
-                "et compressée à 10."),
-      ("BASS / TREBLE", "Filtres en plateau ±12 dB à 100 Hz et 5 kHz."),
-      ("LO MIDS / HI MIDS", "Filtres en cloche ±12 dB. LO FREQ choisit 500 Hz, 1 kHz ou 250 Hz, HI FREQ choisit 1,5 kHz, 3 kHz ou "
-                            "750 Hz (inverseur haut / milieu / bas, dans le même ordre que sur la pédale ; le milieu correspond à la B7K d'origine). Le changement de fréquence glisse en douceur, sans clic."),
-      ("Courbe de l'EQ", "Les quatre potards d'EQ suivent la même courbe continue : aucune marche ni changement de pente à midi, "
-                          "réglage fin autour de midi, plus rapide vers les butées. L'EQ agit sur le mélange, clair compris : il "
-                          "règle aussi le préampli clair quand DRIVE est coupé."),
-      ("GRUNT", "Trois niveaux de graves envoyés dans l'écrêteur, fixés par le condensateur placé devant l'inverseur CMOS (comme "
-                "sur la pédale). BOOST : le plus de graves, grain lourd et épais. FLAT : niveau intermédiaire. CUT : le moins de "
-                "graves, environ 5 dB sous FLAT, distorsion serrée et moderne qui laisse les graves propres à BLEND."),
-      ("ATTACK", "Quantité de signal, et d'aigus, envoyée dans l'écrêtage. BOOST : environ +8,7 dB dans la saturation avec un peu "
-                 "plus d'aigus, plus de clarté, de présence et de « clank ». FLAT : neutre. CUT : environ −2,4 dB et moins "
-                 "d'aigus, distorsion plus chaude et plus douce."),
-      ("Couleur de la saturation", "Après l'écrêteur, la voie saturée est filtrée comme sur le circuit d'origine : un réseau en T "
-                                   "ponté creuse les médiums autour de 720 Hz, puis deux passe-bas (10,7 kHz et 3,3 kHz) arrondissent "
-                                   "le grésillement. La saturation est volontairement légère dans le grave ; la voie claire ramène "
-                                   "les graves via BLEND.")],
+ ctl=[("MASTER", "Volume général, après l'EQ. Loi mesurée sur la Darkglass Ultra : environ −21 dB tout à gauche et +18 dB vers la "
+                 "droite par rapport à midi."),
+      ("BLEND", "Mélange de la voie claire et de la voie saturée : 0 = clair seul, 10 = saturé seul. Garder un peu de clair conserve "
+                "l'attaque et les graves sous une forte saturation. Sans effet quand le footswitch DRIVE est coupé."),
+      ("LEVEL", "Volume de la voie saturée seule, avant le mélange. Tout à gauche, la voie saturée est muette."),
+      ("DRIVE", "Gain envoyé dans l'écrêteur : d'environ −20 dB tout à gauche à +6 dB tout à droite par rapport au réglage d'usine "
+                "de la Darkglass Ultra (0,83). La distorsion suit la mesure : presque propre à 0, dense et compressée à 10."),
+      ("BASS / TREBLE", "Plateaux de grave et d'aigu, d'environ −24 à +15 dB (BASS) et ±16 dB (TREBLE), avec la forme mesurée sur "
+                        "chaque position du potard."),
+      ("LOW MIDS / HIGH MIDS", "Cloches de médiums, d'environ −17 à +10 dB et −19 à +9 dB. LOW MID SWITCH choisit 500 Hz, 1 kHz ou "
+                               "250 Hz, HIGH MID SWITCH 1,5 kHz, 3 kHz ou 750 Hz (inverseur haut / milieu / bas)."),
+      ("Courbe de l'EQ", "Les quatre potards suivent la courbe continue mesurée, sans marche à midi. L'EQ agit sur le mélange, clair "
+                          "compris : il règle aussi le préampli clair quand DRIVE est coupé."),
+      ("GRUNT", "Quantité de graves envoyée dans l'écrêteur. BOOST : grain lourd et épais. NEUTRAL : neutre. CUT : distorsion serrée "
+                "qui laisse les graves propres à BLEND."),
+      ("ATTACK", "Quantité de signal et d'aigus envoyée dans l'écrêtage. BOOST (réglage d'usine de la Darkglass Ultra) : plus de "
+                 "clarté, de présence et de « clank ». NEUTRAL : neutre. CUT : distorsion plus chaude et plus douce."),
+      ("Moteur (clic droit &gt; Engine)", "<b>Model</b> : B7U (B7K Ultra) ou VDU (Vintage Deluxe Ultra). <b>EQ unlinked</b> : en VDU, "
+                "l'EQ peut avoir ses propres réglages (paramètres « Unlinked » dans le DAW). <b>Input gain</b> et <b>Output gain</b> : "
+                "−48 à +12 dB, 0 dB par défaut. <b>Gate</b> : seuil de −90 à 0 dB (−79,7 dB par défaut), placé après le gain "
+                "d'entrée, ouverture en 2 ms, fermeture lente.")],
  tog_cap="Les quatre inverseurs 3 positions. Clic sur la moitié haute d'un inverseur pour le monter, sur la moitié basse pour le descendre (ou molette de la souris).",
  fs_t="5. Footswitchs, LED et MIDI",
- fs=["<b>BYPASS</b> (gauche) : allume ou coupe toute la pédale. Coupée = le signal d'entrée, compensé en retard, donc rien ne "
-     "bouge dans le temps au moment de la bascule. LED gauche allumée = pédale active.",
+ fs=["<b>BYPASS</b> (gauche) : allume ou coupe la pédale (paramètre « Pedal Bypass » dans le DAW, comme sur la Darkglass "
+     "Ultra : « Off » = pédale en service). Coupée = le signal d'entrée ; le gain d'entrée, le gate et la section baffles "
+     "restent actifs. LED gauche allumée = pédale active.",
      "<b>DRIVE</b> (droite) : active ou coupe la voie saturée. Coupée = préampli clair et EQ seuls. LED droite allumée = "
      "saturation active (et pédale active).",
      "Clic = on / off. Un appui maintenu plus de 0,45 s alors que la section était coupée la rend momentanée : elle se coupe au "
@@ -250,7 +245,7 @@ T = {
                    "zones mortes aux deux butées. CC 14 bits accepté (CC n + CC n+32 pour les CC 0 à 31)."],
        ["Inverseurs 3 positions", "CC 86 à 127 = haut, 43 à 85 = milieu, 0 à 42 = bas."],
        ["Footswitchs", "À accrochage (127 = on / 0 = off) ou momentanés (chaque appui bascule) : clic droit &gt; Settings."],
-       ["Cab sim", "CC ≥ 64 = on."],
+       ["Cab section", "CC ≥ 64 = on."],
        ["Program Change", "1 à 10 = presets d'usine."]],
  win_t="7. La fenêtre",
  win=["La fenêtre s'ouvre à la taille « 60 % », qui est aussi la taille minimale : on peut l'agrandir en tirant le coin, jamais la "
@@ -263,10 +258,12 @@ T = {
       "de l'inverseur) et les messages du MIDI Learn ; 2,5 s après le dernier mouvement, elle s'efface en fondu et le preset "
       "revient. Un clic sur la pastille pendant un réglage fait revenir tout de suite la barre de presets."],
  bar_cap="La même pastille : barre de presets au repos (en haut), ligne d'état pendant un réglage (en bas).",
- cab_t="Simulation de baffle",
- cab="Clic droit &gt; <b>Cab sim</b> : on / off, <b>Built-in IR</b> (baffle basse 4x10 intégré) ou <b>Load IR file...</b> "
-     "(WAV / AIFF, normalisé, le chemin est sauvegardé avec le projet). Le volume est compensé : activer la simulation ne "
-     "fait pas de saut de volume.",
+ cab_t="Section baffles",
+ cab="Clic droit &gt; <b>Cab section</b> : on / off, et pour chaque baffle : <b>Active</b>, <b>Phase inverted</b> et le micro "
+     "(Dynamic 57, 52A, 906, 421, Condenser 184, Ribbon 160, Ribbon 121, Sub Kick, Custom IR). Les deux baffles ont chacun un "
+     "boomer et un tweeter : Cab Level règle le boomer, Tweeter Level le tweeter (−48 à +12 dB) ; Position, Distance et Pan "
+     "se règlent dans le DAW (tous les paramètres sont automatisables). <b>Load IR file (Custom IR)</b> charge un fichier WAV / AIFF "
+     "qui remplace le baffle dont le micro est sur Custom IR (le chemin est sauvegardé avec le projet).",
  pre_t="8. Presets",
  pre=["Dix presets d'usine, rappelés depuis la barre de presets, le menu clic droit, la liste des programmes du DAW ou un "
       "Program Change MIDI. Ils sont tous au même volume. Vos propres réglages se sauvegardent dans 9 emplacements utilisateur."],
@@ -274,18 +271,19 @@ T = {
  sw=lambda g, lo, hi, a, d: f"grunt {GRU[g]}, {LOF[lo].replace('.', ',')}, {HIF[hi].replace('.', ',')}, attack {ATT[a]}" + ("" if d else ", <b>drive coupé</b>"),
  tips_t="9. Conseils d'utilisation",
  tips=["Dans Reaper, placer Darkbass sur la piste basse avant le simulateur d'ampli ou de baffle (par exemple Ampire, puis Impulse), "
-       "cab sim coupé.",
+       "section baffles coupée.",
        "Pour une basse accordée bas, partir de DRIVE à midi, BLEND vers 5 et GRUNT sur CUT : la voie claire garde la "
        "fondamentale, la saturation ajoute le growl par-dessus.",
-       "Pour enregistrer en direct sans simulateur d'ampli, activer le cab sim.",
+       "Pour enregistrer en direct sans simulateur d'ampli, activer la section baffles (clic droit &gt; Cab section).",
        "Le footswitch DRIVE (ou le MIDI) passe du préampli clair à la saturation sans changer l'EQ.",
        "Assigner une pédale d'expression à BLEND ou DRIVE avec le MIDI Learn pour des variations progressives en live."],
  tech_t="10. Caractéristiques techniques",
  tech=[["Format", "VST3 (Windows 64 bits, macOS universel)"], ["Canaux", "Mono ou stéréo"],
-       ["Latence", "61 échantillons (sur-échantillonnage x4 à phase linéaire), annoncée au DAW ; voies claire et bypass compensées"],
-       ["Saturation", "Étage JFET J201, ampli op ×4 à ×78, un inverseur CMOS CD4049UBE (gain de boucle ouverte fini), sur-échantillonnage x4 ; creux de médiums en T ponté ~720 Hz, passe-bas 10,7 kHz + 3,3 kHz"],
-       ["EQ", "Bass 100 Hz, Lo mids 250 / 500 / 1k, Hi mids 750 / 1,5k / 3k, Treble 5 kHz, ±12 dB chacun"],
-       ["Cab sim", "IR basse 4x10 intégrée ou fichier WAV / AIFF (convolution sans latence)"],
+       ["Latence", "64 échantillons, fixe, annoncée au DAW (section baffles allumée ou non)"],
+       ["Fidélité", "Recalé sur la Darkglass Ultra (Neural DSP 3.0.0) : 99,4 % de ressemblance dans la comparaison Klone (553 mesures)"],
+       ["Saturation", "Voie claire et voie saturée séparées ; écrêteur suivi des filtres de sortie de la B7K (T ponté, passe-bas 10,7 kHz + 3,3 kHz) ; corrections mesurées par tiers d'octave"],
+       ["EQ", "Bass, Low mids 250 / 500 / 1k, High mids 750 / 1,5k / 3k, Treble, formes mesurées"],
+       ["Section baffles", "2 baffles × (boomer + tweeter), 8 micros + Custom IR, position, distance, phase, panoramique, convolution partitionnée"],
        ["MIDI", "MIDI Learn sur les 15 commandes (sauvegardé avec le projet), aucun CC par défaut, 14 bits sur CC n+32, Program Change 1 à 10, tous canaux"],
        ["Fenêtre", "Plugin size 60 % (minimum), 75 %, 100 %, taille par défaut des nouvelles fenêtres au choix ; anti-gel v2 sous Windows (rendu logiciel, caches d'affichage refaits par un timer, chien de garde de redessin, aucun appel à l'hôte depuis le thread audio)"],
        ["Version", VERSION]]),
