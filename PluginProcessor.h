@@ -6,6 +6,7 @@
 #include <atomic>
 #include "UltraConv.h"
 #include "NineHandsPresets.h"
+#include "NineHandsSize.h"
 
 //==============================================================================
 // DARKBASS (NINE HANDS | DSP) - preampli basse + saturation au format pedale double,
@@ -82,7 +83,7 @@ public:
     float rawAt (int i) const { return rawPtr[i]->load (std::memory_order_relaxed); }
 
     // informations pour la fenetre
-    std::atomic<int> uiSizeIdx { -1 };   // taille de fenetre choisie au menu de cette instance (-1 = taille par defaut)
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
     std::atomic<int>   currentPreset { 0 }, presetCounter { 0 };
     NineHandsPresets::Library presets { JucePlugin_Name, [this] (juce::XmlElement& x) { writePreset (x); }, [this] (const juce::XmlElement& x) { readPreset (x); },
                                         [this] { currentPreset = NineHandsPresets::userIndex; ++presetCounter; }, [] (NineHandsPresets::Library& l) { l.importSlots (l.appData().getChildFile ("Darkbass").getChildFile ("UserPresets.xml")); } };
